@@ -34,8 +34,13 @@ with days as (
   from r
   join cust_pick cp on r.rc >= cp.lo and r.rc < cp.hi
   join customer cu on cu.customer_code = cp.customer_code
-  join item_pick ip on ip.b = case cu.division when 'Pastry & Bakery' then 'P' when '4PL' then 'F' else 'G' end
-                   and r.ri >= ip.lo and r.ri < ip.hi
+  -- lateral pick: one item per slot, so the planner never builds slots x customers x items
+  cross join lateral (
+    select ip.item_code from item_pick ip
+    where ip.b = case cu.division when 'Pastry & Bakery' then 'P' when '4PL' then 'F' else 'G' end
+      and r.ri >= ip.lo and r.ri < ip.hi
+    limit 1
+  ) ip
 ), q as (
   select p.*, i.uom, i.list_price, i.unit_cost, b.category_id, random()::numeric rq, random()::numeric rp, random()::numeric rr, random()::numeric rd,
          case when extract(year from p.d) = 2026
